@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.eggs/
+*.egg-info/
+dist/
+build/
+
+# Poetry
+poetry.lock
+
+# Models / weights — never commit binaries
+models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.onnx
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Logs / runtime
+logs/
+*.log
+adp_audit/
+kv_cache_dumps/
+
+# Docker volumes
+docker/data/

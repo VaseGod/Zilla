@@ -1,0 +1,81 @@
+version: "3.9"
+
+# ----------------------------------------------------------------------------
+# Zilla — Phase 1 local compute fabric
+#
+# Two services that form the on-prem inference perimeter:
+#   - vllm-qwen:               Qwen3.6-27B dense, served via vLLM (OpenAI API)
+#   - llamacpp-gemma-vision:   Gemma 4 Vision via llama.cpp with explicit
+#                              vision token budget flags from the roadmap.
+#
+# NOTE: model weights are NOT shipped. See README "Manual Next Steps" for
+# how to download and mount them into ./models.
+# ----------------------------------------------------------------------------
+
+services:
+  vllm-qwen:
+    image: vllm/vllm-openai:latest
+    container_name: zilla-vllm-qwen
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models/qwen3.6-27b:/models/qwen3.6-27b:ro
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HUGGING_FACE_HUB_TOKEN:-}
+    command:
+      - --model=/models/qwen3.6-27b
+      - --served-model-name=qwen3.6-27b
+      - --host=0.0.0.0
+      - --port=8000
+      - --max-model-len=32768
+      - --gpu-memory-utilization=0.90
+      - --tensor-parallel-size=1
+      - --dtype=auto
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/v1/models || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  llamacpp-gemma-vision:
+    image: ghcr.io/ggerganov/llama.cpp:server-cuda
+    container_name: zilla-gemma-vision
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models/gemma4-vision:/models/gemma4-vision:ro
+    # Vision token budget per roadmap: 560 min, 2240 max image tokens.
+    command:
+      - --model=/models/gemma4-vision/gemma4-vision.gguf
+      - --mmproj=/models/gemma4-vision/mmproj.gguf
+      - --host=0.0.0.0
+      - --port=8080
+      - --image-min-tokens=560
+      - --image-max-tokens=2240
+      - --ctx-size=8192
+      - --n-gpu-layers=999
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+networks:
+  default:
+    name: zilla-net
